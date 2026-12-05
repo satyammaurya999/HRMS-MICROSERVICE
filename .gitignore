@@ -1,0 +1,18 @@
+# Java / Maven
+target/
+*.jar
+*.war
+.mvn/wrapper/maven-wrapper.jar
+
+# Node / React
+node_modules/
+dist/
+.env
+.env.*
+!.env.example
+
+# IDE & OS (Isme IntelliJ ke local passwords bhi safe rehte hain)
+.idea/
+*.iml
+.vscode/
+.DS_Store

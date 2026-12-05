@@ -1,0 +1,191 @@
+{
+  "info": {
+    "name": "HRMS Microservices API Collection (Gateway :8080)",
+    "_postman_id": "a1b2c3d4-hrms-payroll-2026",
+    "description": "End-to-end Postman collection for Employee, Attendance, and Payroll Microservices routed via Spring Cloud API Gateway.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "basic",
+    "basic": [
+      {
+        "key": "username",
+        "value": "{{hrUser}}",
+        "type": "string"
+      },
+      {
+        "key": "password",
+        "value": "{{hrPass}}",
+        "type": "string"
+      }
+    ]
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8080"
+    },
+    {
+      "key": "hrUser",
+      "value": "hr"
+    },
+    {
+      "key": "hrPass",
+      "value": "hr123"
+    },
+    {
+      "key": "adminUser",
+      "value": "admin"
+    },
+    {
+      "key": "adminPass",
+      "value": "admin123"
+    },
+    {
+      "key": "employeeId",
+      "value": "101"
+    },
+    {
+      "key": "payrollMonth",
+      "value": "2026-11"
+    },
+    {
+      "key": "payrollId",
+      "value": "1"
+    }
+  ],
+  "item": [
+    {
+      "name": "1. Register Employee",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/api/employees",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"id\": 101,\n  \"name\": \"Rohan Verma\",\n  \"dept\": \"Engineering\",\n  \"designation\": \"Senior Java Developer\",\n  \"email\": \"rohan.verma@peopledesk.io\",\n  \"joiningDate\": \"2025-04-01\",\n  \"employmentStatus\": \"ACTIVE\",\n  \"progStack\": \"Java 27, Spring Boot, MySQL\",\n  \"baseMonthlySalary\": 100000.0\n}"
+        }
+      }
+    },
+    {
+      "name": "2. Mark Attendance",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/api/attendance/mark",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"employeeId\": 101,\n  \"attendanceDate\": \"2026-11-03\",\n  \"inTime\": \"2026-11-03T09:15:00\",\n  \"outTime\": \"2026-11-03T18:15:00\",\n  \"status\": \"PRESENT\",\n  \"comment\": \"Regular working day\"\n}"
+        }
+      }
+    },
+    {
+      "name": "3. Create Salary Structure",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/api/payroll/salary-structures",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"employeeId\": 101,\n  \"basicSalary\": 60000.0,\n  \"hra\": 24000.0,\n  \"da\": 6000.0,\n  \"conveyanceAllowance\": 2000.0,\n  \"medicalAllowance\": 1500.0,\n  \"specialAllowance\": 6500.0,\n  \"otherAllowances\": 0.0,\n  \"pfDeduction\": 7200.0,\n  \"professionalTax\": 200.0,\n  \"otherDeductions\": 0.0,\n  \"paidLeaveQuotaPerMonth\": 2\n}"
+        }
+      }
+    },
+    {
+      "name": "4. Generate Monthly Payroll",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/api/payroll/generate",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"employeeId\": 101,\n  \"payrollMonth\": \"2026-11\",\n  \"remarks\": \"November 2026 monthly payroll\"\n}"
+        }
+      }
+    },
+    {
+      "name": "5. Approve Payroll",
+      "request": {
+        "method": "PUT",
+        "url": "{{baseUrl}}/api/payroll/{{payrollId}}/approve"
+      }
+    },
+    {
+      "name": "6. Mark Payroll as Paid",
+      "request": {
+        "auth": {
+          "type": "basic",
+          "basic": [
+            {
+              "key": "username",
+              "value": "{{adminUser}}",
+              "type": "string"
+            },
+            {
+              "key": "password",
+              "value": "{{adminPass}}",
+              "type": "string"
+            }
+          ]
+        },
+        "method": "PUT",
+        "url": "{{baseUrl}}/api/payroll/{{payrollId}}/pay?paymentReference=NEFT-202611-101"
+      }
+    },
+    {
+      "name": "7. Get Employee Payroll History",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/payroll/employee/{{employeeId}}"
+      }
+    },
+    {
+      "name": "8. Download Payslip PDF",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/payroll/{{payrollId}}/payslip"
+      }
+    },
+    {
+      "name": "9. Get Monthly Payroll Report",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/payroll/reports/monthly?month={{payrollMonth}}"
+      }
+    },
+    {
+      "name": "10. Get Department-Wise Payroll Report",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/payroll/reports/department?month={{payrollMonth}}"
+      }
+    },
+    {
+      "name": "11. Get Pending Payment Report",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/payroll/reports/pending"
+      }
+    }
+  ]
+}
