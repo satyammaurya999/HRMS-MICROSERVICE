@@ -634,7 +634,6 @@ function App() {
             <div className="profile-avatar">{role.slice(0, 2)}</div>
             <div>
               <strong>{role === 'EMPLOYEE' ? `Employee #${empLoginId}` : `${role} Portal`}</strong>
-              <span>API Gateway · :8080</span>
             </div>
           </div>
         </div>
