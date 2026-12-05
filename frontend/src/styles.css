@@ -2101,6 +2101,164 @@ tbody tr:hover {
     opacity: 0.8;
 }
 
+.employee-profile-card {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    overflow: hidden;
+}
+
+.employee-profile-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    color: rgba(0, 0, 0, 0.65);
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+}
+
+.employee-id-pill {
+    flex: none;
+    padding: 4px 10px;
+    border: 1px solid rgba(0, 0, 0, 0.15);
+    border-radius: 999px;
+    background: rgba(0, 0, 0, 0.1);
+    color: #000;
+    font-family: monospace;
+    font-size: 12px;
+    font-weight: 500;
+    letter-spacing: 0;
+}
+
+.employee-identity {
+    display: flex;
+    align-items: center;
+    gap: 11px;
+    min-width: 0;
+    margin: auto 0;
+}
+
+.employee-profile-avatar {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    background: #000;
+    color: #bef264;
+    font-size: 13px;
+    font-weight: 700;
+}
+
+.employee-identity-details {
+    min-width: 0;
+}
+
+.employee-profile-name {
+    overflow: hidden;
+    margin: 0 0 5px;
+    color: #000;
+    font-size: clamp(18px, 2vw, 24px);
+    font-weight: 700;
+    letter-spacing: -0.04em;
+    line-height: 1.1;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.employee-profile-tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+}
+
+.employee-profile-tags span {
+    overflow: hidden;
+    max-width: 100%;
+    padding: 2px 8px;
+    border-radius: 5px;
+    background: rgba(0, 0, 0, 0.1);
+    color: rgba(0, 0, 0, 0.85);
+    font-size: 11px;
+    font-weight: 500;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.employee-profile-footer {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    min-width: 0;
+    margin-top: auto;
+    padding-top: 8px;
+    border-top: 1px solid rgba(0, 0, 0, 0.1);
+    color: rgba(0, 0, 0, 0.75);
+    font-size: 11px;
+    font-weight: 500;
+}
+
+.employee-profile-footer svg {
+    flex: none;
+    width: 13px;
+    height: 13px;
+    fill: none;
+    stroke: currentColor;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    stroke-width: 1.4;
+}
+
+.employee-profile-footer span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.employee-profile-state {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    color: rgba(0, 0, 0, 0.72);
+    font-size: 11px;
+    font-weight: 500;
+}
+
+.employee-profile-spinner {
+    width: 20px;
+    height: 20px;
+    border-width: 2px;
+}
+
+.employee-profile-not-found {
+    gap: 4px;
+}
+
+.employee-profile-not-found strong {
+    color: #000;
+    font-size: 13px;
+}
+
+.employee-profile-alert-icon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 20px;
+    height: 20px;
+    margin-bottom: 2px;
+    border: 1.5px solid currentColor;
+    border-radius: 50%;
+    font-size: 13px;
+    font-weight: 700;
+}
+
 .stat-spinner {
     width: 26px;
     height: 26px;

@@ -715,15 +715,59 @@ function App() {
               </section>
 
               <section className="stats-grid">
-                <article className="stat-card">
-                  <div className="stat-top"><span>Total people</span><span className="stat-icon sage">♙</span></div>
-                  <strong className="stat-value">
-                    {isLoadingEmployees
-                      ? <LoadingSpinner className="stat-spinner stat-spinner-dark" />
-                      : employees.length}
-                  </strong>
-                  <span className="stat-foot">Registered in directory</span>
-                </article>
+                {role === 'EMPLOYEE' ? (
+                  <article className="stat-card employee-profile-card">
+                    <div className="employee-profile-header">
+                      <span>EMPLOYEE PROFILE</span>
+                      <span className="employee-id-pill">ID #{employees[0]?.id ?? empLoginId}</span>
+                    </div>
+                    {isLoadingEmployees ? (
+                      <div className="employee-profile-state" role="status">
+                        <LoadingSpinner className="employee-profile-spinner" />
+                        <span>Fetching profile...</span>
+                      </div>
+                    ) : employees[0] ? (
+                      <>
+                        <div className="employee-identity">
+                          <div className="employee-profile-avatar">{initials(employees[0].name)}</div>
+                          <div className="employee-identity-details">
+                            <h2 className="employee-profile-name" title={employees[0].name}>
+                              {employees[0].name || 'Unnamed employee'}
+                            </h2>
+                            <div className="employee-profile-tags">
+                              <span>{employees[0].designation || 'Employee'}</span>
+                              <span>{employees[0].dept || 'Department not set'}</span>
+                            </div>
+                          </div>
+                        </div>
+                        <div className="employee-profile-footer">
+                          <svg viewBox="0 0 16 16" aria-hidden="true">
+                            <path d="M2 4.5 8 9l6-4.5M3 3h10a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1Z" />
+                          </svg>
+                          <span title={employees[0].email || 'Active Self-Service Profile'}>
+                            {employees[0].email || 'Active Self-Service Profile'}
+                          </span>
+                        </div>
+                      </>
+                    ) : (
+                      <div className="employee-profile-state employee-profile-not-found" role="status">
+                        <span className="employee-profile-alert-icon" aria-hidden="true">!</span>
+                        <strong>No Profile Found</strong>
+                        <span>Check Employee ID in sidebar</span>
+                      </div>
+                    )}
+                  </article>
+                ) : (
+                  <article className="stat-card">
+                    <div className="stat-top"><span>Total people</span><span className="stat-icon sage">♙</span></div>
+                    <strong className="stat-value">
+                      {isLoadingEmployees
+                        ? <LoadingSpinner className="stat-spinner stat-spinner-dark" />
+                        : employees.length}
+                    </strong>
+                    <span className="stat-foot">Registered in directory</span>
+                  </article>
+                )}
                 <article className="stat-card">
                   <div className="stat-top"><span>Checked in today</span><span className="stat-icon mint">◷</span></div>
                   <strong className="stat-value">
