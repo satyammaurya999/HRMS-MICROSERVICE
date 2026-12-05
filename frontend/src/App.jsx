@@ -83,7 +83,10 @@ function App() {
   const [saving, setSaving] = useState(false);
   const [savingAction, setSavingAction] = useState('');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [employeeLookupError, setEmployeeLookupError] = useState(null);
   const loadCounters = useRef({ employees: 0, attendance: 0, payroll: 0 });
+  const employeeLookupTimer = useRef(null);
+  const employeeLookupInFlight = useRef(null);
 
   const [form, setForm] = useState({
     id: '', name: '', dept: '', designation: 'Software Engineer', email: '', progStack: '', baseMonthlySalary: '',
@@ -116,13 +119,21 @@ function App() {
 
   const handleRoleSwitch = (newRole, customEmpId = empLoginId) => {
     setRole(newRole);
+    if (newRole !== 'EMPLOYEE') {
+      setEmployeeLookupError(null);
+    }
     if (newRole === 'ADMIN') {
       setAuthSession({ role: 'ADMIN', username: 'admin', password: 'admin123' });
     } else if (newRole === 'HR') {
       setAuthSession({ role: 'HR', username: 'hr', password: 'hr123' });
     } else {
-      const id = customEmpId || '101';
-      setAuthSession({ role: 'EMPLOYEE', username: `emp${id}`, password: 'emp123', employeeId: Number(id) });
+      const id = String(customEmpId ?? '').trim();
+      setAuthSession({
+        role: 'EMPLOYEE',
+        username: `emp${id || '101'}`,
+        password: 'emp123',
+        employeeId: id ? Number(id) : null,
+      });
     }
   };
 
@@ -137,14 +148,40 @@ function App() {
     try {
       const session = getAuthSession();
       if (session.role === 'EMPLOYEE') {
-        const [emp, att, pay] = await Promise.all([
-          api.employeeById(session.employeeId).catch(() => null),
-          api.attendanceByEmployee(session.employeeId).catch(() => []),
-          api.payrollsByEmployee(session.employeeId).catch(() => []),
+        const [employeeResult, attendanceResult, payrollResult] = await Promise.allSettled([
+          api.employeeById(session.employeeId),
+          api.attendanceByEmployee(session.employeeId),
+          api.payrollsByEmployee(session.employeeId),
         ]);
-        setEmployees(emp ? [emp] : []);
-        setAttendance(Array.isArray(att) ? att : []);
-        setPayrolls(Array.isArray(pay) ? pay : []);
+        const currentSession = getAuthSession();
+        if (currentSession.role !== 'EMPLOYEE'
+            || Number(currentSession.employeeId) !== Number(session.employeeId)) {
+          return;
+        }
+
+        const notFoundResult = [employeeResult, attendanceResult].find((result) => (
+          result.status === 'rejected' && result.reason?.status === 404
+        ));
+        if (notFoundResult || (employeeResult.status === 'fulfilled' && !employeeResult.value)) {
+          setEmployees([]);
+          setAttendance([]);
+          setPayrolls([]);
+          setStructures([]);
+          setEmployeeLookupError({
+            id: String(session.employeeId),
+            message: notFoundResult?.reason?.message || `Employee not found with ID ${session.employeeId}`,
+          });
+          return;
+        }
+        if (employeeResult.status === 'rejected') throw employeeResult.reason;
+        if (attendanceResult.status === 'rejected') throw attendanceResult.reason;
+
+        setEmployeeLookupError(null);
+        setEmployees([employeeResult.value]);
+        setAttendance(Array.isArray(attendanceResult.value) ? attendanceResult.value : []);
+        setPayrolls(payrollResult.status === 'fulfilled' && Array.isArray(payrollResult.value)
+          ? payrollResult.value
+          : []);
         setStructures([]);
       } else {
         const [empData, attData, structData, payData] = await Promise.all([
@@ -157,6 +194,7 @@ function App() {
         setAttendance(Array.isArray(attData) ? attData : []);
         setStructures(Array.isArray(structData) ? structData : []);
         setPayrolls(Array.isArray(payData) ? payData : []);
+        setEmployeeLookupError(null);
       }
     } catch (requestError) {
       setError(requestError.message);
@@ -169,6 +207,27 @@ function App() {
       setIsLoadingPayroll(loadCounters.current.payroll > 0);
     }
   }, []);
+
+  function triggerEmployeeLookup(employeeId = empLoginId) {
+    const id = String(employeeId).trim();
+    if (!id) {
+      setEmployeeLookupError(null);
+      setEmployees([]);
+      setAttendance([]);
+      setPayrolls([]);
+      setStructures([]);
+      return;
+    }
+    if (employeeLookupInFlight.current === id) return;
+
+    handleRoleSwitch('EMPLOYEE', id);
+    employeeLookupInFlight.current = id;
+    void loadData().finally(() => {
+      if (employeeLookupInFlight.current === id) {
+        employeeLookupInFlight.current = null;
+      }
+    });
+  }
 
   const loadReports = useCallback(async (month) => {
     if (role === 'EMPLOYEE') return;
@@ -185,7 +244,38 @@ function App() {
   }, [role]);
 
   useEffect(() => {
-    void loadData();
+    if (employeeLookupTimer.current) {
+      clearTimeout(employeeLookupTimer.current);
+      employeeLookupTimer.current = null;
+    }
+    if (role !== 'EMPLOYEE') {
+      void loadData();
+      return undefined;
+    }
+
+    const id = empLoginId.trim();
+    if (!id) {
+      setEmployeeLookupError(null);
+      setEmployees([]);
+      setAttendance([]);
+      setPayrolls([]);
+      setStructures([]);
+      setIsLoadingEmployees(false);
+      setIsLoadingAttendance(false);
+      setIsLoadingPayroll(false);
+      return undefined;
+    }
+
+    employeeLookupTimer.current = setTimeout(() => {
+      employeeLookupTimer.current = null;
+      triggerEmployeeLookup(id);
+    }, 500);
+    return () => {
+      if (employeeLookupTimer.current) {
+        clearTimeout(employeeLookupTimer.current);
+        employeeLookupTimer.current = null;
+      }
+    };
   }, [loadData, role, empLoginId]);
 
   useEffect(() => {
@@ -507,8 +597,34 @@ function App() {
                 min="1"
                 value={empLoginId}
                 onChange={(e) => {
-                  setEmpLoginId(e.target.value);
-                  handleRoleSwitch('EMPLOYEE', e.target.value);
+                  const value = e.target.value;
+                  setEmpLoginId(value);
+                  handleRoleSwitch('EMPLOYEE', value);
+                  setEmployees([]);
+                  setAttendance([]);
+                  setPayrolls([]);
+                  setStructures([]);
+                  setIsLoadingEmployees(Boolean(value.trim()));
+                  setIsLoadingAttendance(Boolean(value.trim()));
+                  setIsLoadingPayroll(Boolean(value.trim()));
+                  if (!value.trim()) setEmployeeLookupError(null);
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    e.preventDefault();
+                    if (employeeLookupTimer.current) {
+                      clearTimeout(employeeLookupTimer.current);
+                      employeeLookupTimer.current = null;
+                    }
+                    triggerEmployeeLookup(e.currentTarget.value);
+                  }
+                }}
+                onBlur={(e) => {
+                  if (employeeLookupTimer.current) {
+                    clearTimeout(employeeLookupTimer.current);
+                    employeeLookupTimer.current = null;
+                  }
+                  triggerEmployeeLookup(e.currentTarget.value);
                 }}
                 placeholder="Employee ID (e.g. 101)"
               />
@@ -561,6 +677,22 @@ function App() {
         </header>
 
         <div className="content-wrap">
+          {employeeLookupError && (
+            <div className="employee-not-found-alert" role="alert">
+              <span>
+                Employee not found with ID 😟{employeeLookupError.id} please add an employee record.
+                {employeeLookupError.message !== `Employee not found with ID ${employeeLookupError.id}`
+                  && <small>{employeeLookupError.message}</small>}
+              </span>
+              <button
+                type="button"
+                aria-label="Dismiss employee not found alert"
+                onClick={() => setEmployeeLookupError(null)}
+              >
+                ×
+              </button>
+            </div>
+          )}
           {(error || notice) && (
             <div className={`alert ${error ? 'alert-error' : 'alert-success'}`} role="status">
               {error || notice}

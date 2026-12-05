@@ -2069,6 +2069,38 @@ tbody tr:hover {
     animation: loading-spin 0.7s linear infinite;
 }
 
+.employee-not-found-alert {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    margin-bottom: 16px;
+    padding: 14px 16px;
+    border: 1px solid rgba(255, 129, 117, 0.42);
+    border-radius: 9px;
+    background: rgba(255, 92, 76, 0.12);
+    color: #ffaaa1;
+    font-size: 13px;
+    line-height: 1.5;
+}
+
+.employee-not-found-alert button {
+    flex: none;
+    padding: 0 3px;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    font-size: 22px;
+    line-height: 1;
+    cursor: pointer;
+}
+
+.employee-not-found-alert small {
+    display: block;
+    margin-top: 4px;
+    opacity: 0.8;
+}
+
 .stat-spinner {
     width: 26px;
     height: 26px;
