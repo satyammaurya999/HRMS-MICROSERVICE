@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { api, getAuthSession, setAuthSession } from './api.js';
 
 const today = () => {
@@ -40,6 +40,27 @@ function formatTime(value) {
   }).format(date);
 }
 
+function LoadingSpinner({ className = '' }) {
+  return <span className={`loading-spinner ${className}`} aria-hidden="true" />;
+}
+
+function upsertEmployee(records, employee) {
+  if (!employee || employee.id == null) return records;
+  const index = records.findIndex((record) => record.id === employee.id);
+  if (index === -1) return [...records, employee];
+  return records.map((record, recordIndex) => recordIndex === index ? employee : record);
+}
+
+function upsertAttendance(records, attendance) {
+  if (!attendance) return records;
+  const index = records.findIndex((record) => (
+    (attendance.attendanceId != null && record.attendanceId === attendance.attendanceId)
+    || (record.employeeId === attendance.employeeId && record.attendanceDate === attendance.attendanceDate)
+  ));
+  if (index === -1) return [attendance, ...records];
+  return records.map((record, recordIndex) => recordIndex === index ? attendance : record);
+}
+
 function App() {
   const [role, setRole] = useState('HR');
   const [empLoginId, setEmpLoginId] = useState('101');
@@ -52,12 +73,17 @@ function App() {
   const [monthlyReport, setMonthlyReport] = useState(null);
   const [deptReport, setDeptReport] = useState(null);
 
-  const [loading, setLoading] = useState(true);
+  const [isLoadingEmployees, setIsLoadingEmployees] = useState(true);
+  const [isLoadingAttendance, setIsLoadingAttendance] = useState(true);
+  const [isLoadingPayroll, setIsLoadingPayroll] = useState(true);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [query, setQuery] = useState('');
   const [showForm, setShowForm] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [savingAction, setSavingAction] = useState('');
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const loadCounters = useRef({ employees: 0, attendance: 0, payroll: 0 });
 
   const [form, setForm] = useState({
     id: '', name: '', dept: '', designation: 'Software Engineer', email: '', progStack: '', baseMonthlySalary: '',
@@ -102,6 +128,12 @@ function App() {
 
   const loadData = useCallback(async () => {
     setError('');
+    loadCounters.current.employees += 1;
+    loadCounters.current.attendance += 1;
+    loadCounters.current.payroll += 1;
+    setIsLoadingEmployees(true);
+    setIsLoadingAttendance(true);
+    setIsLoadingPayroll(true);
     try {
       const session = getAuthSession();
       if (session.role === 'EMPLOYEE') {
@@ -129,7 +161,12 @@ function App() {
     } catch (requestError) {
       setError(requestError.message);
     } finally {
-      setLoading(false);
+      loadCounters.current.employees -= 1;
+      loadCounters.current.attendance -= 1;
+      loadCounters.current.payroll -= 1;
+      setIsLoadingEmployees(loadCounters.current.employees > 0);
+      setIsLoadingAttendance(loadCounters.current.attendance > 0);
+      setIsLoadingPayroll(loadCounters.current.payroll > 0);
     }
   }, []);
 
@@ -189,10 +226,11 @@ function App() {
   async function saveEmployee(event) {
     event.preventDefault();
     setSaving(true);
+    setSavingAction('employee');
     setError('');
     setNotice('');
     try {
-      await api.createEmployee({
+      const createdEmployee = await api.createEmployee({
         id: form.id ? Number(form.id) : null,
         name: form.name.trim(),
         dept: form.dept.trim(),
@@ -201,14 +239,15 @@ function App() {
         progStack: form.progStack.trim(),
         baseMonthlySalary: form.baseMonthlySalary ? Number(form.baseMonthlySalary) : null,
       });
+      setEmployees((current) => upsertEmployee(current, createdEmployee));
       setShowForm(false);
       setForm({ id: '', name: '', dept: '', designation: 'Software Engineer', email: '', progStack: '', baseMonthlySalary: '' });
       setNotice('Employee registered successfully.');
-      await loadData();
     } catch (err) {
       setError(err.message);
     } finally {
       setSaving(false);
+      setSavingAction('');
     }
   }
 
@@ -233,10 +272,11 @@ function App() {
       return;
     }
     setSaving(true);
+    setSavingAction('attendance');
     setError('');
     setNotice('');
     try {
-      await api.markAttendance({
+      const savedAttendance = await api.markAttendance({
         employeeId: Number(selectedEmployee),
         attendanceDate: attDate,
         status: attStatus,
@@ -244,54 +284,59 @@ function App() {
         outTime: null,
         comment: 'Marked ' + attStatus + ' via PeopleDesk',
       });
+      setAttendance((current) => upsertAttendance(current, savedAttendance));
       setNotice('Attendance recorded successfully.');
-      await loadData();
     } catch (err) {
       setError(err.message);
     } finally {
       setSaving(false);
+      setSavingAction('');
     }
   }
 
   async function handleCheckIn() {
     if (!selectedEmployee || !attDate) return;
     setSaving(true);
+    setSavingAction('check-in');
     setError('');
     setNotice('');
     try {
-      await api.checkIn({
+      const savedAttendance = await api.checkIn({
         employeeId: Number(selectedEmployee),
         date: attDate,
         checkInTime: buildLocalDateTime(attDate),
         comment: 'Checked in from PeopleDesk',
       });
+      setAttendance((current) => upsertAttendance(current, savedAttendance));
       setNotice(`Checked in Employee #${selectedEmployee} successfully.`);
-      await loadData();
     } catch (err) {
       setError(err.message);
     } finally {
       setSaving(false);
+      setSavingAction('');
     }
   }
 
   async function handleCheckOut() {
     if (!selectedEmployee || !attDate) return;
     setSaving(true);
+    setSavingAction('check-out');
     setError('');
     setNotice('');
     try {
-      await api.checkOut({
+      const savedAttendance = await api.checkOut({
         employeeId: Number(selectedEmployee),
         date: attDate,
         checkOutTime: buildLocalDateTime(attDate),
         comment: 'Checked out from PeopleDesk',
       });
+      setAttendance((current) => upsertAttendance(current, savedAttendance));
       setNotice(`Checked out Employee #${selectedEmployee} successfully.`);
-      await loadData();
     } catch (err) {
       setError(err.message);
     } finally {
       setSaving(false);
+      setSavingAction('');
     }
   }
 
@@ -406,15 +451,33 @@ function App() {
 
   return (
     <div className="app-shell">
-      <aside className="sidebar">
-        <button className="brand" type="button" onClick={() => setPage('Overview')}>
+      {mobileMenuOpen && (
+        <button
+          className="mobile-drawer-backdrop"
+          type="button"
+          aria-label="Close navigation menu"
+          onClick={() => setMobileMenuOpen(false)}
+        />
+      )}
+      <aside className={`sidebar ${mobileMenuOpen ? 'mobile-open' : ''}`} id="main-navigation-drawer">
+        <button className="brand" type="button" onClick={() => {
+          setPage('Overview');
+          setMobileMenuOpen(false);
+        }}>
           <span className="brand-mark">p</span>
           <span>people<span className="brand-light">desk</span><small>HRMS & PAYROLL SUITE</small></span>
         </button>
         <div className="nav-caption">WORKSPACE</div>
         <nav aria-label="Main navigation">
           {navItems.map((item) => (
-            <button key={item.name} className={`nav-link ${page === item.name ? 'active' : ''}`} onClick={() => setPage(item.name)}>
+            <button
+              key={item.name}
+              className={`nav-link ${page === item.name ? 'active' : ''}`}
+              onClick={() => {
+                setPage(item.name);
+                setMobileMenuOpen(false);
+              }}
+            >
               <span className="nav-icon" aria-hidden="true">{item.icon}</span>{item.name}
               {item.name === 'Employees' && <span className="nav-count">{employees.length}</span>}
               {item.name === 'Payroll History' && <span className="nav-count">{payrolls.length}</span>}
@@ -463,9 +526,36 @@ function App() {
 
       <main className="main-area" id="overview">
         <header className="topbar">
-          <div className="breadcrumb">Workspace <span>/</span> <strong>{page}</strong></div>
+          <div className="topbar-left">
+            <button
+              className="mobile-menu-button"
+              type="button"
+              aria-label={mobileMenuOpen ? 'Close navigation menu' : 'Open navigation menu'}
+              aria-expanded={mobileMenuOpen}
+              aria-controls="main-navigation-drawer"
+              onClick={() => setMobileMenuOpen((open) => !open)}
+            >
+              ☰
+            </button>
+            <div className="breadcrumb">Workspace <span>/</span> <strong>{page}</strong></div>
+          </div>
           <div className="topbar-right">
             <span className="today-pill"><span className="live-dot" /> Microservices Connected</span>
+            <label className="sr-only" htmlFor="mobile-role-select">ACTIVE RBAC ROLE</label>
+            <select
+              id="mobile-role-select"
+              className="mobile-role-select"
+              aria-label="ACTIVE RBAC ROLE"
+              value={role}
+              onChange={(e) => {
+                handleRoleSwitch(e.target.value);
+                setPage('Overview');
+              }}
+            >
+              <option value="ADMIN">ADMIN</option>
+              <option value="HR">HR</option>
+              <option value="EMPLOYEE">EMPLOYEE</option>
+            </select>
             <div className="top-avatar">{role.slice(0, 2)}</div>
           </div>
         </header>
@@ -496,17 +586,29 @@ function App() {
               <section className="stats-grid">
                 <article className="stat-card">
                   <div className="stat-top"><span>Total people</span><span className="stat-icon sage">♙</span></div>
-                  <strong className="stat-value">{loading ? '—' : employees.length}</strong>
+                  <strong className="stat-value">
+                    {isLoadingEmployees
+                      ? <LoadingSpinner className="stat-spinner stat-spinner-dark" />
+                      : employees.length}
+                  </strong>
                   <span className="stat-foot">Registered in directory</span>
                 </article>
                 <article className="stat-card">
                   <div className="stat-top"><span>Checked in today</span><span className="stat-icon mint">◷</span></div>
-                  <strong className="stat-value">{loading ? '—' : todayAttendance.length}</strong>
+                  <strong className="stat-value">
+                    {isLoadingAttendance
+                      ? <LoadingSpinner className="stat-spinner stat-spinner-light" />
+                      : todayAttendance.length}
+                  </strong>
                   <span className="stat-foot">{formatDate(today())}</span>
                 </article>
                 <article className="stat-card">
                   <div className="stat-top"><span>Payroll records</span><span className="stat-icon sand">₹</span></div>
-                  <strong className="stat-value">{loading ? '—' : payrolls.length}</strong>
+                  <strong className="stat-value">
+                    {isLoadingPayroll
+                      ? <LoadingSpinner className="stat-spinner stat-spinner-light" />
+                      : payrolls.length}
+                  </strong>
                   <span className="stat-foot">{payrolls.filter((p) => p.status === 'PAID').length} disbursed</span>
                 </article>
               </section>
@@ -599,7 +701,9 @@ function App() {
                         disabled={saving || !selectedEmployee}
                         onClick={handleCheckIn}
                       >
-                        Check In
+                        {savingAction === 'check-in'
+                          ? <span className="button-loading"><LoadingSpinner />Saving...</span>
+                          : 'Check In'}
                       </button>
                       <button
                         type="button"
@@ -607,10 +711,14 @@ function App() {
                         disabled={saving || !selectedEmployee}
                         onClick={handleCheckOut}
                       >
-                        Check Out
+                        {savingAction === 'check-out'
+                          ? <span className="button-loading"><LoadingSpinner />Saving...</span>
+                          : 'Check Out'}
                       </button>
                       <button type="submit" className="button button-quiet" disabled={saving}>
-                        {saving ? 'Saving…' : 'Mark Leave / Status'}
+                        {savingAction === 'attendance'
+                          ? <span className="button-loading"><LoadingSpinner />Saving...</span>
+                          : 'Mark Leave / Status'}
                       </button>
                     </div>
                   </form>
@@ -863,7 +971,11 @@ function App() {
               <label>Skills / Tech Stack<input value={form.progStack} onChange={(e) => setForm({ ...form, progStack: e.target.value })} placeholder="Java, Spring Boot, MySQL" /></label>
               <div className="modal-actions">
                 <button type="button" className="button button-quiet" onClick={() => setShowForm(false)}>Cancel</button>
-                <button type="submit" className="button button-primary" disabled={saving}>{saving ? 'Saving…' : 'Register'}</button>
+                <button type="submit" className="button button-primary" disabled={saving}>
+                  {savingAction === 'employee'
+                    ? <span className="button-loading"><LoadingSpinner />Saving...</span>
+                    : 'Register'}
+                </button>
               </div>
             </form>
           </section>
